@@ -92,9 +92,9 @@ window.SCRATCH_TEMPLATES = [
   },
   {
     id: 'jumping-cat',
-    title: 'Skákající kočka',
-    summary: 'Přeskakuj mezerníkem jedoucí překážky a sbírej body za přežití.',
-    prompt: 'Udělej hru, kde kočka skáče po stisknutí mezerníku přes překážku, která jede zprava doleva. Když se dotkne překážky, hra skončí.',
+    title: 'Skákající kočka (vlastní blok)',
+    summary: 'Přeskakuj mezerníkem překážky pomocí vlastního bloku skoč (síla) a sbírej body.',
+    prompt: 'Udělej hru, kde kočka má vlastní blok skoč s parametrem síla, skáče mezerníkem přes jedoucí překážku a sbírá body.',
     spec: {
       title: 'Skákající kočka',
       backdrop: 'meadow',
@@ -108,6 +108,16 @@ window.SCRATCH_TEMPLATES = [
           size: 80,
           scripts: [
             {
+              event: 'define',
+              name: 'skoč',
+              params: [{ name: 'síla', type: 'string' }],
+              warp: false,
+              blocks: [
+                { op: 'repeat', times: 10, body: [{ op: 'change_y', dy: { op: 'arg', name: 'síla' } }] },
+                { op: 'repeat', times: 10, body: [{ op: 'change_y', dy: { op: 'mul', a: { op: 'arg', name: 'síla' }, b: -1 } }] }
+              ]
+            },
+            {
               event: 'flag',
               blocks: [
                 { op: 'set_var', name: 'body', value: 0 },
@@ -118,8 +128,7 @@ window.SCRATCH_TEMPLATES = [
               event: 'key',
               key: 'space',
               blocks: [
-                { op: 'repeat', times: 10, body: [{ op: 'change_y', dy: 12 }] },
-                { op: 'repeat', times: 10, body: [{ op: 'change_y', dy: -12 }] }
+                { op: 'call', name: 'skoč', args: [12] }
               ]
             }
           ]
