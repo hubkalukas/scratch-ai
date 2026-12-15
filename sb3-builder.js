@@ -389,6 +389,30 @@
 
     function buildTargetBlocks(scripts) {
       const blocks = {};
+      const procRegistry = {}; // name -> { proccode, params: [{ id, name, type }], warp }
+
+      // Pre-register custom block definitions (event: "define" / "custom_block")
+      for (const script of (scripts || [])) {
+        const ev = String(script.event || 'flag').toLowerCase();
+        if (ev === 'define' || ev === 'custom' || ev === 'custom_block' || ev === 'procedure') {
+          const procName = String(script.name || 'můj blok').trim() || 'můj blok';
+          const rawParams = Array.isArray(script.params) ? script.params : [];
+          const params = rawParams.map((p, i) => {
+            const pName = typeof p === 'string' ? p : String(p.name || ('param' + (i + 1)));
+            const pType = (typeof p === 'object' && String(p.type || '').toLowerCase() === 'boolean') ? 'boolean' : 'string';
+            return { id: 'arg_' + (i + 1) + '_' + nextId('p'), name: pName, type: pType };
+          });
+          const proccode = params.length > 0
+            ? procName + ' ' + params.map(p => (p.type === 'boolean' ? '%b' : '%s')).join(' ')
+            : procName;
+          procRegistry[procName.toLowerCase()] = {
+            name: procName,
+            proccode: proccode,
+            params: params,
+            warp: Boolean(script.warp)
+          };
+        }
+      }
 
       function addBlock(obj) {
         const id = nextId('b');
@@ -445,6 +469,18 @@
           const vid = ensureVar(vName, 0);
           const fallback = typeHint === 'str' ? [10, ''] : [4, '0'];
           return [3, [12, vName, vid], fallback];
+        }
+        if (op === 'arg' || op === 'param') {
+          const pName = String(expr.name || 'param');
+          const isBool = expr.type === 'boolean' || typeHint === 'bool';
+          const aid = addBlock({
+            opcode: isBool ? 'argument_reporter_boolean' : 'argument_reporter_string_number',
+            parent: parentId,
+            fields: { VALUE: [pName, null] }
+          });
+          if (typeHint === 'bool') return [2, aid];
+          const fb = typeHint === 'str' ? [10, ''] : [4, '0'];
+          return [3, aid, fb];
         }
 
         const rid = nextId('r');
@@ -822,6 +858,51 @@
             b.inputs.SIZE = compileExpr(stmt.size !== undefined ? stmt.size : 3, id, 'num');
             break;
 
+          // Custom Block Call (My Blocks)
+          case 'call':
+          case 'call_custom': {
+            const cName = String(stmt.name || 'můj blok').trim() || 'můj blok';
+            const def = procRegistry[cName.toLowerCase()];
+            b.opcode = 'procedures_call';
+            const rawArgs = stmt.args;
+            if (def) {
+              def.params.forEach((p, idx) => {
+                let val;
+                if (Array.isArray(rawArgs)) val = rawArgs[idx];
+                else if (rawArgs && typeof rawArgs === 'object') val = rawArgs[p.name];
+                if (p.type === 'boolean') {
+                  if (val !== undefined) b.inputs[p.id] = compileExpr(val, id, 'bool');
+                } else {
+                  b.inputs[p.id] = compileExpr(val !== undefined ? val : '', id, 'str');
+                }
+              });
+              b.mutation = {
+                tagName: 'mutation',
+                children: [],
+                proccode: def.proccode,
+                argumentids: JSON.stringify(def.params.map(p => p.id)),
+                warp: def.warp ? 'true' : 'false'
+              };
+            } else {
+              const argList = Array.isArray(rawArgs) ? rawArgs : [];
+              const argIds = argList.map((_, i) => 'arg_' + (i + 1));
+              argList.forEach((val, i) => {
+                b.inputs[argIds[i]] = compileExpr(val, id, 'str');
+              });
+              const proccode = argList.length > 0
+                ? cName + ' ' + argList.map(() => '%s').join(' ')
+                : cName;
+              b.mutation = {
+                tagName: 'mutation',
+                children: [],
+                proccode: proccode,
+                argumentids: JSON.stringify(argIds),
+                warp: 'false'
+              };
+            }
+            break;
+          }
+
           default:
             delete blocks[id];
             return null;
@@ -870,6 +951,44 @@
           hat.fields.BROADCAST_OPTION = [msg, bid];
         } else if (eventType === 'clone' || eventType === 'start_as_clone') {
           hat.opcode = 'control_start_as_clone';
+        } else if (eventType === 'define' || eventType === 'custom' || eventType === 'custom_block' || eventType === 'procedure') {
+          const procName = String(script.name || 'můj blok').trim() || 'můj blok';
+          const def = procRegistry[procName.toLowerCase()];
+          hat.opcode = 'procedures_definition';
+          const protoId = nextId('proto');
+          const protoInputs = {};
+          for (const p of def.params) {
+            const argShadowId = nextId('arg');
+            blocks[argShadowId] = {
+              opcode: p.type === 'boolean' ? 'argument_reporter_boolean' : 'argument_reporter_string_number',
+              next: null,
+              parent: protoId,
+              inputs: {},
+              fields: { VALUE: [p.name, null] },
+              shadow: true,
+              topLevel: false
+            };
+            protoInputs[p.id] = [1, argShadowId];
+          }
+          blocks[protoId] = {
+            opcode: 'procedures_prototype',
+            next: null,
+            parent: hatId,
+            inputs: protoInputs,
+            fields: {},
+            shadow: true,
+            topLevel: false,
+            mutation: {
+              tagName: 'mutation',
+              children: [],
+              proccode: def.proccode,
+              argumentids: JSON.stringify(def.params.map(p => p.id)),
+              argumentnames: JSON.stringify(def.params.map(p => p.name)),
+              argumentdefaults: JSON.stringify(def.params.map(p => (p.type === 'boolean' ? 'false' : ''))),
+              warp: def.warp ? 'true' : 'false'
+            }
+          };
+          hat.inputs.custom_block = [1, protoId];
         }
         blocks[hatId] = hat;
         const bodyFirst = compileStack(script.blocks || [], hatId);
