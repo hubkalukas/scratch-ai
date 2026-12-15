@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "ScratchAI Bridge",
+  "version": "1.0.0",
+  "description": "Propojuje web ScratchAI s již otevřeným oknem Scratch 3.0 nebo TurboWarp a vkládá vygenerované bloky přímo do editoru.",
+  "permissions": [
+    "tabs",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://scratch.mit.edu/*",
+    "https://turbowarp.org/*",
+    "https://hubkalukas.github.io/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://hubkalukas.github.io/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "content-bridge.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
