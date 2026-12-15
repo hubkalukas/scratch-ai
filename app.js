@@ -136,6 +136,8 @@
     switch (op) {
       case 'var': case 'variable':
         return '<span class="sb-arg sb-arg-var">' + escapeHtml(expr.name || 'skóre') + '</span>';
+      case 'arg': case 'param':
+        return '<span class="sb-arg sb-arg-custom">' + escapeHtml(expr.name || 'param') + '</span>';
       case 'x': case 'x_position':
         return '<span class="sb-arg">souřadnice x</span>';
       case 'y': case 'y_position':
@@ -257,6 +259,15 @@
       case 'pen_change_color': return simple('pen', 'změň barvu pera o ' + renderExpr(stmt.by ?? 10));
       case 'pen_size': return simple('pen', 'nastav tloušťku pera na ' + renderExpr(stmt.size ?? 3));
 
+      case 'call':
+      case 'call_custom': {
+        const args = Array.isArray(stmt.args)
+          ? stmt.args
+          : (stmt.args && typeof stmt.args === 'object' ? Object.values(stmt.args) : []);
+        const argHtml = args.map(a => ' ' + renderExpr(a)).join('');
+        return simple('custom', escapeHtml(stmt.name || 'můj blok') + argHtml);
+      }
+
       default: return simple('control', escapeHtml(op));
     }
   }
@@ -274,6 +285,14 @@
     }
     if (ev === 'clone' || ev === 'start_as_clone') {
       return '<div class="sb-block sb-hat sb-cat-control">když startuje klon</div>';
+    }
+    if (ev === 'define' || ev === 'custom' || ev === 'custom_block' || ev === 'procedure') {
+      const pList = Array.isArray(script.params) ? script.params : [];
+      const pHtml = pList.map(p => {
+        const pName = typeof p === 'string' ? p : (p.name || 'param');
+        return ' <span class="sb-arg sb-arg-custom">' + escapeHtml(pName) + '</span>';
+      }).join('');
+      return '<div class="sb-block sb-hat sb-cat-custom">definuj <strong>' + escapeHtml(script.name || 'můj blok') + '</strong>' + pHtml + '</div>';
     }
     return '<div class="sb-block sb-hat sb-cat-events">po kliknutí na zelenou vlajku</div>';
   }
@@ -350,9 +369,12 @@ Povolená struktura JSON:
       "rotationStyle": "all around" | "left-right" | "don't rotate",
       "scripts": [
         {
-          "event": "flag" | "key" | "clicked" | "broadcast" | "clone",
+          "event": "flag" | "key" | "clicked" | "broadcast" | "clone" | "define",
           "key": "space" | "up arrow" | "down arrow" | "left arrow" | "right arrow",
           "message": "nazev_zpravy",
+          "name": "nazev_vlastniho_bloku (jen pro event=define)",
+          "params": [ { "name": "vyska", "type": "string" | "boolean" } ],
+          "warp": false,
           "blocks": [ ... ]
         }
       ]
@@ -368,10 +390,12 @@ Povolené příkazy v "blocks":
 - Vnímání: { "op": "ask", "question": "Otázka?" }, { "op": "reset_timer" }
 - Proměnné: { "op": "set_var", "name": "skóre", "value": 0 }, { "op": "change_var", "name": "skóre", "by": 1 }
 - Pero: { "op": "pen_clear" }, { "op": "pen_down" }, { "op": "pen_up" }, { "op": "pen_color", "color": "#2563EB" }, { "op": "pen_change_color", "by": 10 }, { "op": "pen_size", "size": 3 }
+- Vlastní bloky (Moje bloky): definice jako skript s "event": "define", "name": "skoč", "params": ["výška"], "warp": false, "blocks": [...]; volání příkazem { "op": "call", "name": "skoč", "args": [12] }; čtení parametru uvnitř definice výrazem { "op": "arg", "name": "výška" }
 
 Povolené výrazy (<expr>) kdekoliv v hodnotách/podmínkách:
 - číslo nebo text
 - { "op": "var", "name": "skóre" }
+- { "op": "arg", "name": "výška" } (parametr vlastního bloku)
 - { "op": "x" }, { "op": "y" }, { "op": "direction" }, { "op": "answer" }, { "op": "mouse_x" }, { "op": "mouse_y" }, { "op": "mouse_down" }, { "op": "timer" }
 - { "op": "key_pressed", "key": "right arrow" }
 - { "op": "touching", "target": "Kočka" | "edge" | "mouse" }
