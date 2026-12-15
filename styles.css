@@ -34,6 +34,8 @@
   --sc-variables-b: #DB6E00;
   --sc-pen: #0FBD8C;
   --sc-pen-b: #0B8E69;
+  --sc-custom: #FF6680;
+  --sc-custom-b: #FF3355;
 }
 
 * {
@@ -624,6 +626,12 @@ textarea:focus {
   border-color: var(--sc-operators-b);
 }
 
+.sb-arg-custom {
+  background: var(--sc-custom);
+  color: #FFFFFF;
+  border-color: var(--sc-custom-b);
+}
+
 .sb-cat-motion { background: var(--sc-motion); border-color: var(--sc-motion-b); --c-bg: var(--sc-motion); }
 .sb-cat-looks { background: var(--sc-looks); border-color: var(--sc-looks-b); --c-bg: var(--sc-looks); }
 .sb-cat-events { background: var(--sc-events); border-color: var(--sc-events-b); color: #1C1B18; --c-bg: var(--sc-events); }
@@ -632,6 +640,7 @@ textarea:focus {
 .sb-cat-operators { background: var(--sc-operators); border-color: var(--sc-operators-b); --c-bg: var(--sc-operators); }
 .sb-cat-variables { background: var(--sc-variables); border-color: var(--sc-variables-b); --c-bg: var(--sc-variables); }
 .sb-cat-pen { background: var(--sc-pen); border-color: var(--sc-pen-b); --c-bg: var(--sc-pen); }
+.sb-cat-custom { background: var(--sc-custom); border-color: var(--sc-custom-b); --c-bg: var(--sc-custom); }
 
 .json-viewport {
   margin: 0;
