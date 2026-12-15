@@ -419,32 +419,56 @@ Pravidla:
       return;
     }
 
-    const model = modelSelect.value || 'gemini-2.5-flash';
+    const preferred = modelSelect.value || 'gemini-3.5-flash-lite';
+    const fallbackChain = [preferred, 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash']
+      .filter((v, i, arr) => arr.indexOf(v) === i);
+
     generateBtn.disabled = true;
     generateBtn.textContent = 'Generuji Scratch bloky...';
     clearMessage();
 
     try {
-      const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-        encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
+      let data = null;
+      let lastError = 'Nepodařilo se kontaktovat Gemini API.';
 
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-          contents: [{ role: 'user', parts: [{ text: promptText }] }],
-          generationConfig: {
-            temperature: 0.4,
-            responseMimeType: 'application/json'
+      for (const model of fallbackChain) {
+        const url = 'https://generativelanguage.googleapis.com/v1beta/models/' +
+          encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
+
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+            contents: [{ role: 'user', parts: [{ text: promptText }] }],
+            generationConfig: {
+              temperature: 0.4,
+              responseMimeType: 'application/json'
+            }
+          })
+        });
+
+        const body = await response.json();
+        if (response.ok) {
+          data = body;
+          if (model !== preferred) {
+            modelSelect.value = model;
+            localStorage.setItem(STORAGE_MODEL, model);
           }
-        })
-      });
+          break;
+        }
 
-      const data = await response.json();
-      if (!response.ok) {
-        const errMsg = data?.error?.message || ('HTTP ' + response.status);
-        throw new Error(errMsg);
+        const errMsg = body?.error?.message || ('HTTP ' + response.status);
+        lastError = errMsg;
+        // Retry next model only if this model is deprecated/unavailable
+        const isModelIssue = response.status === 404 || /no longer available|not found|deprecated/i.test(errMsg);
+        if (!isModelIssue) {
+          throw new Error(errMsg);
+        }
+      }
+
+      if (!data) {
+        throw new Error(lastError);
       }
 
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -592,7 +616,13 @@ Pravidla:
   const savedKey = localStorage.getItem(STORAGE_KEY);
   if (savedKey) apiKeyInput.value = savedKey;
   const savedModel = localStorage.getItem(STORAGE_MODEL);
-  if (savedModel) modelSelect.value = savedModel;
+  const validModels = Array.from(modelSelect.options).map(o => o.value);
+  if (savedModel && validModels.includes(savedModel)) {
+    modelSelect.value = savedModel;
+  } else {
+    modelSelect.value = 'gemini-3.5-flash-lite';
+    localStorage.setItem(STORAGE_MODEL, 'gemini-3.5-flash-lite');
+  }
   updateApiKeyState();
 
   if (!localStorage.getItem(STORAGE_NOTICE)) {
