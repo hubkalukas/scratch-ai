@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ScratchAI | Programování ve Scratchi z promptu</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <div>
+          <h1 class="brand-title">ScratchAI</h1>
+          <p class="brand-sub">Generátor projektů Scratch 3.0 s přímým odesláním do otevřeného okna</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="bridgeStatus" class="bridge-status is-disconnected" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="bridgeStatusText">Rozšíření nepřipojeno</span>
+        </div>
+        <button id="checkBridgeBtn" class="btn btn-subtle" type="button">Zkontrolovat okno</button>
+        <a href="#extension-setup" class="btn btn-subtle">Návod k propojení</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="workbench-section">
+      <div class="container workbench-grid">
+        <!-- Left panel: Prompt, API Key, Templates -->
+        <div class="panel panel-input">
+          <div class="panel-head">
+            <h2>Zadání programu</h2>
+            <button id="toggleApiPanelBtn" class="link-btn" type="button" aria-expanded="false">
+              Nastavit Gemini API klíč
+            </button>
+          </div>
+
+          <div id="apiPanel" class="api-panel" hidden>
+            <div class="field">
+              <label for="apiKeyInput">Gemini API klíč</label>
+              <div class="input-row">
+                <input id="apiKeyInput" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false">
+                <button id="saveApiKeyBtn" class="btn btn-secondary" type="button">Uložit</button>
+              </div>
+              <p class="field-hint">
+                Klíč se ukládá pouze lokálně v prohlížeči (<code>localStorage</code>) a posílá se jen přímo na oficiální Gemini API.
+                Získáš ho zdarma v <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.
+              </p>
+            </div>
+            <div class="field">
+              <label for="modelSelect">Model</label>
+              <select id="modelSelect">
+                <option value="gemini-2.5-flash">gemini-2.5-flash (doporučený)</option>
+                <option value="gemini-2.0-flash">gemini-2.0-flash (rychlý záložní)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="promptInput">Co má projekt ve Scratchi dělat?</label>
+            <textarea id="promptInput" rows="5" placeholder="Např.: Vytvoř hru, kde raketa létá šipkami ve vesmíru, sbírá zlaté hvězdy za body a vyhýbá se duchům."></textarea>
+          </div>
+
+          <div class="prompt-actions">
+            <button id="generateBtn" class="btn btn-primary" type="button">Vygenerovat Scratch projekt</button>
+            <span id="apiKeyState" class="key-state">Bez API klíče fungují šablony níže</span>
+          </div>
+
+          <div id="messageBox" class="message-box" hidden role="alert"></div>
+
+          <div class="divider"></div>
+
+          <div class="templates-head">
+            <h3>Hotové šablony (fungují hned i bez API klíče)</h3>
+          </div>
+          <div id="templatesGrid" class="templates-grid"></div>
+        </div>
+
+        <!-- Right panel: Generated Scratch blocks & Send to open Scratch -->
+        <div class="panel panel-output">
+          <div class="panel-head output-head">
+            <div>
+              <h2 id="projectTitle">Chytání jablek</h2>
+              <p id="projectStats" class="stats-line">2 postavy, 1 proměnná, 28 bloků</p>
+            </div>
+            <div class="output-actions">
+              <button id="sendToScratchBtn" class="btn btn-accent" type="button">
+                Poslat do otevřeného Scratche
+              </button>
+              <button id="downloadSb3Btn" class="btn btn-secondary" type="button">
+                Stáhnout .sb3
+              </button>
+            </div>
+          </div>
+
+          <div class="viewer-bar">
+            <div id="spriteTabs" class="sprite-tabs" role="tablist" aria-label="Postavy projektu"></div>
+            <div class="view-switch">
+              <button id="viewBlocksBtn" class="tab-btn is-active" type="button">Bloky</button>
+              <button id="viewJsonBtn" class="tab-btn" type="button">Struktura JSON</button>
+            </div>
+          </div>
+
+          <div id="blocksViewport" class="blocks-viewport" aria-label="Náhled Scratch bloků"></div>
+          <pre id="jsonViewport" class="json-viewport" hidden></pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="extension-setup" class="setup-section">
+      <div class="container">
+        <div class="setup-header">
+          <div>
+            <h2>Přímé vkládání do otevřeného okna Scratche</h2>
+            <p class="setup-lead">
+              Prohlížeč ze zásady neumožňuje běžnému webu měnit cizí otevřenou záložku. Stačí ale jednou přidat náš malý doplněk pro Chrome a tlačítko <strong>Poslat do otevřeného Scratche</strong> přepne přímo na tvé otevřené okno <code>scratch.mit.edu</code> nebo <code>turbowarp.org</code> a nahraje vygenerované bloky dovnitř.
+            </p>
+          </div>
+          <div class="setup-download">
+            <a href="scratch-ai-bridge.zip" download class="btn btn-primary">Stáhnout doplněk (.zip)</a>
+            <a href="https://scratch.mit.edu/projects/editor/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Otevřít Scratch Editor</a>
+          </div>
+        </div>
+
+        <div class="steps-grid">
+          <article class="step-card">
+            <div class="step-num">1</div>
+            <h3>Rozbal stažený ZIP</h3>
+            <p>Stáhni <code>scratch-ai-bridge.zip</code> a rozbal ho do vlastní složky (např. na Disk nebo do Dokumentů).</p>
+          </article>
+          <article class="step-card">
+            <div class="step-num">2</div>
+            <h3>Načti v Chrome</h3>
+            <p>Otevři <code>chrome://extensions</code>, zapni vpravo nahoře <strong>Režim pro vývojáře</strong>, klikni na <strong>Načíst rozbalené</strong> a vyber rozbalenou složku.</p>
+          </article>
+          <article class="step-card">
+            <div class="step-num">3</div>
+            <h3>Otevři Scratch a pošli kód</h3>
+            <p>Měj v druhé záložce otevřený <code>scratch.mit.edu/projects/editor</code> nebo <code>turbowarp.org/editor</code>. Obnov tuto stránku a klikni na <strong>Poslat do otevřeného Scratche</strong>.</p>
+          </article>
+        </div>
+
+        <div class="fallback-note">
+          <strong>Bez doplňku:</strong> Kdykoliv můžeš kliknout na <strong>Stáhnout .sb3</strong> a v otevřeném Scratchi zvolit <em>Soubor &rarr; Nahrát z počítače</em>. Vygenerovaný soubor je plnohodnotný projekt Scratch 3.0.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>ScratchAI (open-source, MIT)</span>
+      <span>Žádný backend, API klíč zůstává jen v tvém prohlížeči.</span>
+    </div>
+  </footer>
+
+  <div id="storageNotice" class="storage-notice" hidden>
+    <span>Web ukládá pouze tvůj vlastní Gemini API klíč v lokální paměti prohlížeče a nepoužívá žádné sledovací cookies.</span>
+    <button id="dismissNoticeBtn" class="btn btn-subtle btn-sm" type="button">Rozumím</button>
+  </div>
+
+  <script src="sb3-builder.js"></script>
+  <script src="templates.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
